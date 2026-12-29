@@ -38,11 +38,14 @@ class Solver {
     console.log("Solving with goal:", this.weights);
     let lastYield = Date.now();
     let state = inventory.clone();
-    const solutions = [state];
     const startTime = Date.now();
     const allSlots = inventory.availableSlotKeys;
+    if (allSlots.length === 0 || state.cogKeys.length === 0) return state;
+
     let counter = 0;
     let currentScore = this.getScoreSum(state.score);
+    let bestState = state.clone();
+    let bestScore = currentScore;
 
     console.log("Trying to optimize");
     while(Date.now() - startTime < solveTime) {
@@ -56,7 +59,10 @@ class Solver {
         state = inventory.clone();
         this.shuffle(state);
         currentScore = this.getScoreSum(state.score);
-        solutions.push(state);
+        if (currentScore > bestScore) {
+          bestState = state.clone();
+          bestScore = currentScore;
+        }
       }
       const slotKey = allSlots[Math.floor(Math.random() * allSlots.length)];
       // Moving a cog to an empty space changes the list of cog keys, so we need to re-fetch this
@@ -70,23 +76,18 @@ class Solver {
       const scoreSumUpdate = this.getScoreSum(state.score);
       if (scoreSumUpdate > currentScore) {
         currentScore = scoreSumUpdate;
+        if (currentScore > bestScore) {
+          bestState = state.clone();
+          bestScore = currentScore;
+        }
       } else {
         state.move(slotKey, cogKey);
       }
     }
     console.log(`Tried ${counter} switches`);
-    const scores = solutions.map((s)=>this.getScoreSum(s.score));
-    console.log(`Made ${solutions.length} different attempts with final scores: ${scores}`);
-    const bestIndex = scores.indexOf(scores.reduce((a,b)=>Math.max(a,b)));
-    let best = solutions[bestIndex];
-    if (g.best === null || this.getScoreSum(g.best.score) < scores[bestIndex]) {
-      console.log("Best solution was number", bestIndex);
-      g.best = best;
-    } else {
-      best = g.best;
-    }
-    this.removeUselesMoves(best);
-    return best;
+    console.log(`Best score found: ${bestScore}`);
+    this.removeUselesMoves(bestState);
+    return bestState;
   }
   
   shuffle(inventory, n = 500) {

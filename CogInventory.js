@@ -37,6 +37,41 @@ const YIN_MAP = {
 const INV_ROWS = 8;
 const INV_COLUMNS = 12;
 const SPARE_START = 108;
+const UNKNOWN_COG_ICON = "icons/cogs/Cog_Decent.png";
+const warnedCogIcons = new Set();
+
+function getCogIcon(code, hatIcons) {
+  const fallback = () => {
+    if (!warnedCogIcons.has(code)) {
+      warnedCogIcons.add(code);
+      console.warn("Unrecognized cog icon; using the generic cog icon.");
+    }
+    return { type: "cog", path: UNKNOWN_COG_ICON };
+  };
+
+  if (code === "Blank") {
+    return { type: "blank", path: "assets/cog_blank.png" };
+  }
+  if (typeof code !== "string") return fallback();
+  if (code.startsWith("Player")) {
+    return hatIcons[code.substring(7)] || { type: "head", path: "icons/head.png" };
+  }
+  if (code === "CogY") {
+    return { type: "cog", path: "icons/cogs/Yang_Cog.png" };
+  }
+
+  const parsed = code.match(/^Cog([0123YZ])(.{2,3})$/);
+  if (!parsed) return fallback();
+
+  const iconName = parsed[1] === "Z"
+    ? YIN_MAP[parsed[2]]
+    : ICON_TYPE_MAP[parsed[2]] && ICON_QUALITY_MAP[parsed[1]]
+      ? `${ICON_TYPE_MAP[parsed[2]]}_${ICON_QUALITY_MAP[parsed[1]]}`
+      : undefined;
+  if (!iconName) return fallback();
+
+  return { type: "cog", path: `icons/cogs/${iconName}.png` };
+}
 
 class Cog {
   constructor(initialValues = {}) {
@@ -235,29 +270,7 @@ class CogInventory {
     this.flaggyShopUpgrades = JSON.parse(save["GemItemsPurchased"])[118];
     // Fetch the list of available cogs
     const cogRaw = JSON.parse(save["CogM"]);
-    const cogIcons = JSON.parse(save["CogO"]).map(c=>{
-      let icon = {
-        type: "cog"
-      };
-      if(c === "Blank") {
-        icon.type = "blank";
-        icon.path = "assets/cog_blank.png"
-      } else if(c.startsWith("Player")) {
-        icon = hatIcons[c.substring(7)] || { type: "head", path: "icons/head.png" };
-      } else if(c === "CogY") {
-        icon.type = "cog";
-        icon.path = "icons/cogs/Yang_Cog.png";
-      } else {
-        icon.type = "cog";
-        const parsed=c.match(/^Cog([0123YZ])(.{2,3})$/);
-        if(parsed[1] === "Z") {
-          icon.path = "icons/cogs/" + YIN_MAP[parsed[2]] + ".png";
-        } else {
-          icon.path = "icons/cogs/" + ICON_TYPE_MAP[parsed[2]] + "_" + ICON_QUALITY_MAP[parsed[1]] + ".png";
-        }
-      }
-      return icon;
-    });
+    const cogIcons = JSON.parse(save["CogO"]).map(c => getCogIcon(c, hatIcons));
     const cogArray = Object.entries(cogRaw).map(([key, c]) => {
       const keyNum = Number.parseInt(key);
       return new Cog({
